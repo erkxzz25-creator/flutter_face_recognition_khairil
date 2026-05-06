@@ -1,3 +1,4 @@
+import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 import 'camera_page.dart';
 
@@ -9,57 +10,41 @@ class DatasetPage extends StatefulWidget {
 }
 
 class _DatasetPageState extends State<DatasetPage> {
-  List<Map<String, dynamic>> dataset = [];
-
-  void addFace(String name, dynamic faceData) {
-    setState(() {
-      dataset.add({"name": name, "face": faceData});
-    });
-  }
-
-  void openCamera() async {
-    final result = await Navigator.push(
-      context,
-      MaterialPageRoute(builder: (_) => const CameraPage()),
-    );
-
-    if (result != null) {
-      showDialog(
-        context: context,
-        builder: (context) {
-          TextEditingController controller = TextEditingController();
-
-          return AlertDialog(
-            title: const Text("Masukkan Nama"),
-            content: TextField(controller: controller),
-            actions: [
-              TextButton(
-                onPressed: () {
-                  addFace(controller.text, result);
-                  Navigator.pop(context);
-                },
-                child: const Text("Simpan"),
-              ),
-            ],
-          );
-        },
-      );
-    }
-  }
+  String savedName = "";
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text("Dataset Wajah")),
-      floatingActionButton: FloatingActionButton(
-        onPressed: openCamera,
-        child: const Icon(Icons.add),
-      ),
-      body: ListView.builder(
-        itemCount: dataset.length,
-        itemBuilder: (context, index) {
-          return ListTile(title: Text(dataset[index]["name"]));
-        },
+
+      body: Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text(
+              savedName.isEmpty ? "Belum ada dataset" : "Dataset: $savedName",
+              style: const TextStyle(fontSize: 20),
+            ),
+
+            const SizedBox(height: 20),
+
+            ElevatedButton(
+              onPressed: () async {
+                final result = await Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const CameraPage()),
+                );
+
+                if (result != null) {
+                  setState(() {
+                    savedName = "Wajah berhasil disimpan";
+                  });
+                }
+              },
+              child: const Text("Ambil Dataset"),
+            ),
+          ],
+        ),
       ),
     );
   }
