@@ -18,6 +18,10 @@ class CameraPage extends StatefulWidget {
 class _CameraPageState extends State<CameraPage> {
   CameraController? controller;
 
+  List<CameraDescription> cameras = [];
+
+  int cameraIndex = 0;
+
   List<Face> faces = [];
 
   final faceDetector = FaceDetector(
@@ -33,29 +37,41 @@ class _CameraPageState extends State<CameraPage> {
   }
 
   Future<void> initCamera() async {
-    var status = await Permission.camera.request();
+    try {
+      var status = await Permission.camera.request();
 
-    if (!status.isGranted) {
-      print("Izin kamera ditolak");
-      return;
+      if (!status.isGranted) {
+        print("Izin kamera ditolak");
+        return;
+      }
+
+      cameras = await availableCameras();
+
+      if (cameras.isEmpty) {
+        print("Tidak ada kamera");
+        return;
+      }
+
+      controller = CameraController(
+        cameras[cameraIndex],
+        ResolutionPreset.medium,
+        enableAudio: false,
+      );
+
+      await controller!.initialize();
+
+      startStream();
+
+      if (mounted) {
+        setState(() {});
+      }
+    } catch (e) {
+      print("Error camera: $e");
     }
+  }
 
-    final cameras = await availableCameras();
-
-    if (cameras.isEmpty) {
-      print("Tidak ada kamera");
-      return;
-    }
-
-    controller = CameraController(
-      cameras[0],
-      ResolutionPreset.medium,
-      enableAudio: false,
-    );
-
-    await controller!.initialize();
-
-    controller!.startImageStream((CameraImage image) async {
+  Future<void> startStream() async {
+    await controller!.startImageStream((CameraImage image) async {
       if (!isDetecting) {
         isDetecting = true;
 
@@ -66,6 +82,22 @@ class _CameraPageState extends State<CameraPage> {
         isDetecting = false;
       }
     });
+  }
+
+  Future<void> switchCamera() async {
+    cameraIndex = (cameraIndex + 1) % cameras.length;
+
+    await controller?.dispose();
+
+    controller = CameraController(
+      cameras[cameraIndex],
+      ResolutionPreset.medium,
+      enableAudio: false,
+    );
+
+    await controller!.initialize();
+
+    await startStream();
 
     if (mounted) {
       setState(() {});
@@ -84,10 +116,14 @@ class _CameraPageState extends State<CameraPage> {
 
       final inputImage = InputImage.fromBytes(
         bytes: bytes,
+
         metadata: InputImageMetadata(
           size: Size(image.width.toDouble(), image.height.toDouble()),
+
           rotation: InputImageRotation.rotation90deg,
+
           format: InputImageFormat.yuv420,
+
           bytesPerRow: image.planes.first.bytesPerRow,
         ),
       );
@@ -99,10 +135,8 @@ class _CameraPageState extends State<CameraPage> {
           faces = detectedFaces;
         });
       }
-
-      print("Jumlah wajah: ${faces.length}");
     } catch (e) {
-      print("Error: $e");
+      print("Error detect: $e");
     }
   }
 
@@ -125,6 +159,14 @@ class _CameraPageState extends State<CameraPage> {
         title: Text(
           widget.isRecognition ? "Face Recognition" : "Dataset Wajah",
         ),
+
+        actions: [
+          IconButton(
+            onPressed: switchCamera,
+
+            icon: const Icon(Icons.flip_camera_android),
+          ),
+        ],
       ),
 
       body: Stack(
@@ -132,47 +174,66 @@ class _CameraPageState extends State<CameraPage> {
           CameraPreview(controller!),
 
           ...faces.map((face) {
+            double left = face.boundingBox.left * scaleX;
+
+            double top = face.boundingBox.top * scaleY;
+
+            double width = face.boundingBox.width * scaleX;
+
+            double height = face.boundingBox.height * scaleY;
+
+            // 🔥 mirror fix hanya kamera depan
+            if (cameras[cameraIndex].lensDirection ==
+                CameraLensDirection.front) {
+              left = size.width - left - width;
+            }
+
             return Positioned(
-              left: face.boundingBox.left * scaleX,
+              left: left,
 
-              top: face.boundingBox.top * scaleY,
+              top: top,
 
-              width: face.boundingBox.width * scaleX,
+              width: width,
 
-              height: face.boundingBox.height * scaleY,
+              height: height,
 
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-
+              child: Stack(
                 children: [
-                  // 🔥 nama muncul hanya di mode recognition
+                  // 🔥 bounding box
+                  Container(
+                    decoration: BoxDecoration(
+                      border: Border.all(color: Colors.red, width: 2),
+                    ),
+                  ),
+
+                  // 🔥 nama recognition
                   if (widget.isRecognition)
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 2,
-                      ),
+                    Positioned(
+                      top: 0,
 
-                      color: Colors.red,
+                      left: 0,
 
-                      child: const Text(
-                        "Khairil",
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 14,
-                          fontWeight: FontWeight.bold,
+                      child: Container(
+                        color: Colors.red,
+
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
+
+                        child: const Text(
+                          "Khairil",
+
+                          style: TextStyle(
+                            color: Colors.white,
+
+                            fontSize: 14,
+
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                       ),
                     ),
-
-                  // 🔥 bounding box
-                  Expanded(
-                    child: Container(
-                      decoration: BoxDecoration(
-                        border: Border.all(color: Colors.red, width: 2),
-                      ),
-                    ),
-                  ),
                 ],
               ),
             );
@@ -180,14 +241,56 @@ class _CameraPageState extends State<CameraPage> {
         ],
       ),
 
+      // 🔥 tombol dataset
       floatingActionButton: widget.isRecognition
           ? null
           : FloatingActionButton(
-              onPressed: () {
+              onPressed: () async {
                 if (faces.isNotEmpty) {
-                  print("Dataset wajah berhasil diambil");
+                  TextEditingController nameController =
+                      TextEditingController();
+
+                  final name = await showDialog<String>(
+                    context: context,
+
+                    builder: (context) {
+                      return AlertDialog(
+                        title: const Text("Masukkan Nama"),
+
+                        content: TextField(
+                          controller: nameController,
+
+                          decoration: const InputDecoration(
+                            hintText: "Nama orang",
+                          ),
+                        ),
+
+                        actions: [
+                          TextButton(
+                            onPressed: () {
+                              Navigator.pop(context);
+                            },
+
+                            child: const Text("Batal"),
+                          ),
+
+                          ElevatedButton(
+                            onPressed: () {
+                              Navigator.pop(context, nameController.text);
+                            },
+
+                            child: const Text("Simpan"),
+                          ),
+                        ],
+                      );
+                    },
+                  );
+
+                  if (name != null && name.isNotEmpty) {
+                    Navigator.pop(context, name);
+                  }
                 } else {
-                  print("Tidak ada wajah terdeteksi");
+                  print("Tidak ada wajah");
                 }
               },
 
@@ -199,7 +302,9 @@ class _CameraPageState extends State<CameraPage> {
   @override
   void dispose() {
     controller?.dispose();
+
     faceDetector.close();
+
     super.dispose();
   }
 }
