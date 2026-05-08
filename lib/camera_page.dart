@@ -152,19 +152,31 @@ class _CameraPageState extends State<CameraPage> {
 
     final scaleX = size.width / previewSize.height;
 
-    final scaleY = size.height / previewSize.width;
+    final scaleY = (size.height - 120) / previewSize.width;
 
     return Scaffold(
+      backgroundColor: const Color(0xFF0D1B2A),
+
       appBar: AppBar(
+        backgroundColor: const Color(0xFF0288D1),
+
+        elevation: 0,
+
         title: Text(
-          widget.isRecognition ? "Face Recognition" : "Dataset Wajah",
+          widget.isRecognition ? "Face Recognition" : "Dataset Scanner",
+
+          style: const TextStyle(
+            fontWeight: FontWeight.bold,
+
+            color: Colors.white,
+          ),
         ),
 
         actions: [
           IconButton(
             onPressed: switchCamera,
 
-            icon: const Icon(Icons.flip_camera_android),
+            icon: const Icon(Icons.flip_camera_android, color: Colors.white),
           ),
         ],
       ),
@@ -182,7 +194,7 @@ class _CameraPageState extends State<CameraPage> {
 
             double height = face.boundingBox.height * scaleY;
 
-            // 🔥 mirror fix hanya kamera depan
+            // 🔥 mirror fix kamera depan
             if (cameras[cameraIndex].lensDirection ==
                 CameraLensDirection.front) {
               left = size.width - left - width;
@@ -199,14 +211,30 @@ class _CameraPageState extends State<CameraPage> {
 
               child: Stack(
                 children: [
-                  // 🔥 bounding box
+                  // 🔥 MODERN BOUNDING BOX
                   Container(
                     decoration: BoxDecoration(
-                      border: Border.all(color: Colors.red, width: 2),
+                      borderRadius: BorderRadius.circular(20),
+
+                      border: Border.all(
+                        color: const Color(0xFF00E5FF),
+
+                        width: 3,
+                      ),
+
+                      boxShadow: [
+                        BoxShadow(
+                          color: const Color(0xFF00E5FF).withOpacity(0.7),
+
+                          blurRadius: 20,
+
+                          spreadRadius: 3,
+                        ),
+                      ],
                     ),
                   ),
 
-                  // 🔥 nama recognition
+                  // 🔥 NAMA FACE RECOGNITION
                   if (widget.isRecognition)
                     Positioned(
                       top: 0,
@@ -214,22 +242,26 @@ class _CameraPageState extends State<CameraPage> {
                       left: 0,
 
                       child: Container(
-                        color: Colors.red,
-
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 2,
+                          horizontal: 10,
+                          vertical: 5,
+                        ),
+
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF00E5FF),
+
+                          borderRadius: BorderRadius.circular(12),
                         ),
 
                         child: const Text(
                           "Khairil",
 
                           style: TextStyle(
-                            color: Colors.white,
-
-                            fontSize: 14,
+                            color: Colors.black,
 
                             fontWeight: FontWeight.bold,
+
+                            fontSize: 14,
                           ),
                         ),
                       ),
@@ -241,10 +273,14 @@ class _CameraPageState extends State<CameraPage> {
         ],
       ),
 
-      // 🔥 tombol dataset
+      // 🔥 TOMBOL DATASET
       floatingActionButton: widget.isRecognition
           ? null
           : FloatingActionButton(
+              backgroundColor: const Color(0xFF00E5FF),
+
+              elevation: 15,
+
               onPressed: () async {
                 if (faces.isNotEmpty) {
                   TextEditingController nameController =
@@ -255,13 +291,21 @@ class _CameraPageState extends State<CameraPage> {
 
                     builder: (context) {
                       return AlertDialog(
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+
                         title: const Text("Masukkan Nama"),
 
                         content: TextField(
                           controller: nameController,
 
-                          decoration: const InputDecoration(
+                          decoration: InputDecoration(
                             hintText: "Nama orang",
+
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(15),
+                            ),
                           ),
                         ),
 
@@ -294,7 +338,7 @@ class _CameraPageState extends State<CameraPage> {
                 }
               },
 
-              child: const Icon(Icons.camera),
+              child: const Icon(Icons.camera_alt, color: Colors.black),
             ),
     );
   }
